@@ -229,7 +229,13 @@ async def _apply_retention() -> int:
 
 
 async def list_backups(limit: int = 100) -> list[dict]:
-    """Список бэкапов в бакете (последние сверху). Только метаданные."""
+    """Список бэкапов (последние сверху). Только метаданные.
+
+    Объединяет списки ВСЕХ таргетов по ключу: дампы пишутся в каждый, но один из них
+    может быть пустым или отставать (напр. резервный провайдер перестал принимать запись,
+    а retention вычистил старое) — тогда список с «первого ответившего» таргета врал бы.
+    Недоступный таргет пропускается.
+    """
     if not _is_backup_configured():
         return []
     from app.services import storage_service
@@ -238,10 +244,9 @@ async def list_backups(limit: int = 100) -> list[dict]:
     if not prefix.endswith("/"):
         prefix += "/"
 
-    # Ключи одинаковы во всех таргетах — листим с первого доступного (fallback по таргетам).
+    merged: dict[str, dict] = {}
     for target in _backup_targets():
         try:
-            items: list[dict] = []
             async with storage_service.client(target, read_timeout=60) as s3:
                 continuation: str | None = None
                 while True:
@@ -250,7 +255,7 @@ async def list_backups(limit: int = 100) -> list[dict]:
                         kwargs["ContinuationToken"] = continuation
                     resp = await s3.list_objects_v2(**kwargs)
                     for obj in resp.get("Contents", []):
-                        items.append({
+                        merged.setdefault(obj["Key"], {
                             "key": obj["Key"],
                             "size_bytes": int(obj.get("Size") or 0),
                             "last_modified": obj["LastModified"].isoformat()
@@ -259,12 +264,11 @@ async def list_backups(limit: int = 100) -> list[dict]:
                     if not resp.get("IsTruncated"):
                         break
                     continuation = resp.get("NextContinuationToken")
-            items.sort(key=lambda x: x["last_modified"] or "", reverse=True)
-            return items[:limit]
         except Exception:
             logger.warning("Не удалось получить список бэкапов из таргета '%s'", target.name)
             continue
-    return []
+    items = sorted(merged.values(), key=lambda x: x["last_modified"] or "", reverse=True)
+    return items[:limit]
 
 
 async def _send_backup_to_telegram(dump_bytes: bytes, key: str) -> None:

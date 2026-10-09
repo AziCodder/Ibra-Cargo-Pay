@@ -111,10 +111,12 @@ async def get_backup_download_url(
 
     from app.services import storage_service
 
-    # Presigned URL с первого доступного backup-таргета (если один провайдер недоступен).
+    # Presigned URL с первого таргета, где дамп реально есть (head_object): подпись ссылки
+    # сама по себе наличие файла не проверяет, а таргеты могут расходиться.
     for target in backup_service._backup_targets():
         try:
             async with storage_service.client(target, read_timeout=10) as s3:
+                await s3.head_object(Bucket=target.bucket, Key=key)
                 url = await s3.generate_presigned_url(
                     "get_object",
                     Params={"Bucket": target.bucket, "Key": key},

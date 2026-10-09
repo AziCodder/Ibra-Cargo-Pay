@@ -118,6 +118,120 @@ class TestUpload:
             await backup_service._upload("k", b"d")
 
 
+# ─── list_backups (объединение таргетов) ─────────────────────────────────────
+
+def _listing(*objs):
+    """Ответ list_objects_v2: objs = (key, size, 'YYYY-MM-DD')."""
+    from datetime import datetime, timezone
+
+    return {
+        "Contents": [
+            {
+                "Key": k,
+                "Size": size,
+                "LastModified": datetime.fromisoformat(day).replace(tzinfo=timezone.utc),
+            }
+            for k, size, day in objs
+        ],
+        "IsTruncated": False,
+    }
+
+
+class TestListBackups:
+    def _setup(self, monkeypatch, s3_by_name, names):
+        _set(monkeypatch,
+             backup_s3_endpoint_url="https://e", backup_s3_access_key_id="a",
+             backup_s3_secret_access_key="s", backup_s3_bucket="b",
+             s3_endpoint_url="https://e", s3_access_key_id="a",
+             s3_secret_access_key="s", s3_bucket_name="b")
+        targets = [storage_service.S3Target(n, "e", "a", "s", "r", "b") for n in names]
+        monkeypatch.setattr(backup_service, "_backup_targets", lambda: targets)
+        monkeypatch.setattr(storage_service, "client", _client_factory(s3_by_name))
+
+    @pytest.mark.asyncio
+    async def test_empty_first_target_does_not_hide_second(self, monkeypatch):
+        # Регрессия: storj отвечает успешно, но пусто (retention вычистил, запись закрыта),
+        # а в main лежат дампы — раньше UI показывал «Бэкапов пока нет».
+        storj, main = AsyncMock(), AsyncMock()
+        storj.list_objects_v2.return_value = {"Contents": [], "IsTruncated": False}
+        main.list_objects_v2.return_value = _listing(
+            ("db-backups/a.dump", 10, "2026-10-01"), ("db-backups/b.dump", 20, "2026-10-02")
+        )
+        self._setup(monkeypatch, {"storj": storj, "main": main}, ["storj", "main"])
+
+        items = await backup_service.list_backups()
+        assert [i["key"] for i in items] == ["db-backups/b.dump", "db-backups/a.dump"]
+
+    @pytest.mark.asyncio
+    async def test_union_without_duplicates_newest_first(self, monkeypatch):
+        storj, main = AsyncMock(), AsyncMock()
+        storj.list_objects_v2.return_value = _listing(
+            ("db-backups/a.dump", 10, "2026-10-01"), ("db-backups/c.dump", 30, "2026-10-03")
+        )
+        main.list_objects_v2.return_value = _listing(
+            ("db-backups/a.dump", 10, "2026-10-01"), ("db-backups/b.dump", 20, "2026-10-02")
+        )
+        self._setup(monkeypatch, {"storj": storj, "main": main}, ["storj", "main"])
+
+        items = await backup_service.list_backups()
+        assert [i["key"] for i in items] == [
+            "db-backups/c.dump", "db-backups/b.dump", "db-backups/a.dump",
+        ]
+
+    @pytest.mark.asyncio
+    async def test_failing_target_is_skipped(self, monkeypatch):
+        storj, main = AsyncMock(), AsyncMock()
+        storj.list_objects_v2.side_effect = RuntimeError("down")
+        main.list_objects_v2.return_value = _listing(("db-backups/a.dump", 10, "2026-10-01"))
+        self._setup(monkeypatch, {"storj": storj, "main": main}, ["storj", "main"])
+
+        items = await backup_service.list_backups()
+        assert [i["key"] for i in items] == ["db-backups/a.dump"]
+
+    @pytest.mark.asyncio
+    async def test_all_failing_returns_empty(self, monkeypatch):
+        storj = AsyncMock()
+        storj.list_objects_v2.side_effect = RuntimeError("down")
+        self._setup(monkeypatch, {"storj": storj}, ["storj"])
+
+        assert await backup_service.list_backups() == []
+
+    @pytest.mark.asyncio
+    async def test_limit_applied_after_merge(self, monkeypatch):
+        storj, main = AsyncMock(), AsyncMock()
+        storj.list_objects_v2.return_value = _listing(("db-backups/a.dump", 1, "2026-10-01"))
+        main.list_objects_v2.return_value = _listing(
+            ("db-backups/b.dump", 1, "2026-10-02"), ("db-backups/c.dump", 1, "2026-10-03")
+        )
+        self._setup(monkeypatch, {"storj": storj, "main": main}, ["storj", "main"])
+
+        items = await backup_service.list_backups(limit=2)
+        assert [i["key"] for i in items] == ["db-backups/c.dump", "db-backups/b.dump"]
+
+
+# ─── ссылка на скачивание (только с таргета, где файл есть) ──────────────────
+
+class TestDownloadUrl:
+    @pytest.mark.asyncio
+    async def test_skips_target_without_the_file(self, monkeypatch):
+        from botocore.exceptions import ClientError
+
+        from app.api import backups as backups_api
+
+        storj, main = AsyncMock(), AsyncMock()
+        storj.head_object.side_effect = ClientError({"Error": {"Code": "404"}}, "HeadObject")
+        main.generate_presigned_url.return_value = "https://main/signed"
+        t1 = storage_service.S3Target("storj", "e1", "a", "s", "r", "b1")
+        t2 = storage_service.S3Target("main", "e2", "a", "s", "r", "b2")
+        _set(monkeypatch, backup_s3_bucket="b1", backup_s3_prefix="db-backups/")
+        monkeypatch.setattr(backup_service, "_backup_targets", lambda: [t1, t2])
+        monkeypatch.setattr(storage_service, "client", _client_factory({"storj": storj, "main": main}))
+
+        res = await backups_api.get_backup_download_url(key="db-backups/x.dump", _admin=None)
+        assert res == {"url": "https://main/signed"}
+        storj.generate_presigned_url.assert_not_awaited()
+
+
 # ─── _download_dump (fallback между таргетами) ───────────────────────────────
 
 class TestDownloadDump:
