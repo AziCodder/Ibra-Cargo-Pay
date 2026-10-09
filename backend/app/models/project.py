@@ -52,3 +52,9 @@ class Project(Base):
     notes: Mapped[list[ProjectNote]] = relationship(
         "ProjectNote", back_populates="project", cascade="all, delete-orphan"
     )
+    categories: Mapped[list[Category]] = relationship(
+        "Category",
+        secondary="project_categories",
+        order_by="Category.name",
+        lazy="selectin",
+    )

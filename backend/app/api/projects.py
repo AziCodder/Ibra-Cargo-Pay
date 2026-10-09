@@ -12,6 +12,7 @@ from app.core.dependencies import get_current_user
 from app.core.permissions import ensure_project_access
 from app.models.payment import Payment
 from app.models.payment_request import PaymentRequest
+from app.models.category import Category
 from app.models.payment_request_item import PaymentRequestItem
 from app.models.project import Project
 from app.models.project_item import ProjectItem
@@ -30,9 +31,32 @@ from app.services import audit_service, export_service
 router = APIRouter(prefix="/api/projects", tags=["projects"])
 
 
+async def _load_categories(category_ids: list[int], db: AsyncSession) -> list[Category]:
+    """Загрузить категории по id; 400, если какой-то из них не существует."""
+    if not category_ids:
+        return []
+    result = await db.execute(select(Category).where(Category.id.in_(category_ids)))
+    found = {c.id: c for c in result.scalars().all()}
+    missing = [cid for cid in category_ids if cid not in found]
+    if missing:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Категории не найдены: {sorted(missing)}",
+        )
+    return [found[cid] for cid in category_ids]
+
+
+def _project_snapshot(project: Project) -> dict:
+    """Снимок проекта для журнала: поля + названия категорий."""
+    snap = audit_service.entity_snapshot(project)
+    snap["categories"] = sorted(c.name for c in project.categories)
+    return snap
+
+
 @router.get("", response_model=ProjectListOut)
 async def list_projects(
     status: str | None = None,
+    category_id: int | None = None,
     sort_by: Literal["name", "created_at", "manual"] = "created_at",
     sort_order: Literal["asc", "desc"] = "desc",
     page: int = 1,
@@ -44,6 +68,9 @@ async def list_projects(
 
     if status in ("active", "closed"):
         query = query.where(Project.status == status)
+
+    if category_id is not None:
+        query = query.where(Project.categories.any(Category.id == category_id))
 
     count_query = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_query)).scalar_one()
@@ -134,10 +161,12 @@ async def create_project(
     current_user=Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ) -> ProjectOut:
+    categories = await _load_categories(data.category_ids, db)
     project = Project(
         name=data.name,
         description=data.description,
         status=data.status,
+        categories=categories,
     )
     db.add(project)
     await db.flush()
@@ -148,7 +177,7 @@ async def create_project(
         action="created",
         entity_type="project",
         entity_id=project.id,
-        after=audit_service.entity_snapshot(project),
+        after=_project_snapshot(project),
     )
 
     await db.commit()
@@ -185,7 +214,7 @@ async def update_project(
     db: AsyncSession = Depends(get_db),
 ) -> ProjectOut:
     project = await ensure_project_access(project_id, current_user, db)
-    before = audit_service.entity_snapshot(project)
+    before = _project_snapshot(project)
 
     if data.name is not None:
         project.name = data.name
@@ -193,9 +222,11 @@ async def update_project(
         project.description = data.description
     if data.status is not None:
         project.status = data.status
+    if data.category_ids is not None:
+        project.categories = await _load_categories(data.category_ids, db)
 
     await db.flush()
-    after = audit_service.entity_snapshot(project)
+    after = _project_snapshot(project)
 
     await audit_service.log_action(
         db,

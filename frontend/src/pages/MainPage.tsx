@@ -3,15 +3,24 @@ import { Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Layout, Menu, Tooltip, Button, Drawer, Grid, theme } from 'antd';
 import {
   DatabaseOutlined,
+  DollarOutlined,
   FolderOutlined,
   HomeOutlined,
   LogoutOutlined,
   MenuOutlined,
   MoonOutlined,
+  PlusOutlined,
   SunOutlined,
+  TagsOutlined,
 } from '@ant-design/icons';
+import { useQuery } from '@tanstack/react-query';
+import { listCategories } from '../api/categories';
+import AddCategoryModal from '../components/Categories/AddCategoryModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+
+const CATEGORIES_KEY = 'categories';
+const ADD_CATEGORY_KEY = 'add-category';
 
 const { Sider, Content, Header } = Layout;
 const { useToken } = theme;
@@ -26,6 +35,15 @@ export default function MainPage() {
   const screens = useBreakpoint();
   const isMobile = !screens.lg; // ≤ 991px
   const [drawerOpen, setDrawerOpen] = useState(false);
+  const [addCategoryOpen, setAddCategoryOpen] = useState(false);
+  const [openKeys, setOpenKeys] = useState<string[]>(
+    location.pathname.startsWith('/categories/') ? [CATEGORIES_KEY] : [],
+  );
+
+  const { data: categories = [] } = useQuery({
+    queryKey: ['categories'],
+    queryFn: listCategories,
+  });
 
   // Клиент — сразу редирект на проекты
   if (user?.role === 'client' && location.pathname === '/') {
@@ -52,15 +70,52 @@ export default function MainPage() {
       icon: <FolderOutlined />,
       label: 'Проекты',
     },
+    {
+      key: '/open-payments',
+      icon: <DollarOutlined />,
+      label: 'Оплаты в работе',
+    },
+    {
+      key: CATEGORIES_KEY,
+      icon: <TagsOutlined />,
+      label: 'Категории',
+      children: [
+        ...categories.map((c) => ({
+          key: `/categories/${c.id}`,
+          label: (
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }} title={c.name}>
+                {c.name}
+              </span>
+              <span style={{ color: token.colorTextTertiary }}>{c.project_count}</span>
+            </span>
+          ),
+        })),
+        {
+          key: ADD_CATEGORY_KEY,
+          icon: <PlusOutlined />,
+          label: 'Доб. категорию',
+        },
+      ],
+    },
   ];
 
   const selectedKey = location.pathname.startsWith('/database')
     ? '/database'
-    : location.pathname.startsWith('/projects')
-      ? '/projects'
-      : '/';
+    : location.pathname.startsWith('/categories/')
+      ? location.pathname
+      : location.pathname.startsWith('/open-payments')
+        ? '/open-payments'
+        : location.pathname.startsWith('/projects')
+          ? '/projects'
+          : '/';
 
   const handleMenuClick = ({ key }: { key: string }) => {
+    if (key === ADD_CATEGORY_KEY) {
+      setAddCategoryOpen(true);
+      if (isMobile) setDrawerOpen(false);
+      return;
+    }
     navigate(key);
     if (isMobile) setDrawerOpen(false);
   };
@@ -109,6 +164,8 @@ export default function MainPage() {
         <Menu
           mode="inline"
           selectedKeys={[selectedKey]}
+          openKeys={openKeys}
+          onOpenChange={setOpenKeys}
           items={menuItems}
           onClick={handleMenuClick}
           style={{
@@ -151,6 +208,13 @@ export default function MainPage() {
         </Tooltip>
       </div>
     </>
+  );
+
+  const addCategoryModal = (
+    <AddCategoryModal
+      open={addCategoryOpen}
+      onClose={() => setAddCategoryOpen(false)}
+    />
   );
 
   // ── Мобильный режим: top-bar с гамбургером + Drawer ──
@@ -219,6 +283,7 @@ export default function MainPage() {
         >
           <Outlet />
         </Content>
+        {addCategoryModal}
       </Layout>
     );
   }
@@ -246,6 +311,7 @@ export default function MainPage() {
           <Outlet />
         </Content>
       </Layout>
+      {addCategoryModal}
     </Layout>
   );
 }

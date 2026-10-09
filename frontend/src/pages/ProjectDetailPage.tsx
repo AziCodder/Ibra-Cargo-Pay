@@ -86,6 +86,7 @@ export default function ProjectDetailPage() {
     try {
       await deleteProject(projectId);
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       message.success('Проект удалён');
       navigate('/projects');
     } catch (err: unknown) {
@@ -163,6 +164,18 @@ export default function ProjectDetailPage() {
           >
             {project.name}
           </Title>
+          {project.categories.length > 0 && (
+            <div style={{ marginTop: 4, display: 'flex', flexWrap: 'wrap', gap: 4, alignItems: 'center' }}>
+              <Text type="secondary" style={{ fontSize: 12 }}>
+                Категории:
+              </Text>
+              {project.categories.map((c) => (
+                <Tag key={c.id} style={{ margin: 0 }}>
+                  {c.name}
+                </Tag>
+              ))}
+            </div>
+          )}
         </div>
         <Tag color={STATUS_COLORS[project.status]} style={{ flexShrink: 0 }}>
           {STATUS_LABELS[project.status] ?? project.status}
@@ -270,6 +283,7 @@ export default function ProjectDetailPage() {
             setEditOpen(false);
             queryClient.invalidateQueries({ queryKey: ['project', projectId] });
             queryClient.invalidateQueries({ queryKey: ['projects'] });
+            queryClient.invalidateQueries({ queryKey: ['categories'] });
           }}
         />
       </div>
@@ -342,6 +356,7 @@ export default function ProjectDetailPage() {
           setEditOpen(false);
           queryClient.invalidateQueries({ queryKey: ['project', projectId] });
           queryClient.invalidateQueries({ queryKey: ['projects'] });
+          queryClient.invalidateQueries({ queryKey: ['categories'] });
         }}
       />
     </div>

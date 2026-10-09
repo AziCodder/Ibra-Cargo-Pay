@@ -9,8 +9,10 @@ from app.api.audit import router as audit_router
 from app.api.auth import router as auth_router
 from app.api.backups import router as backups_router
 from app.api.bot import router as bot_router
+from app.api.categories import router as categories_router
 from app.api.dashboard import router as dashboard_router
 from app.api.files import router as files_router
+from app.api.open_payments import router as open_payments_router
 from app.api.payment_request_attachments import router as attachments_router
 from app.api.payment_request_comments import router as comments_router
 from app.api.payment_requests import router as payment_requests_router
@@ -66,6 +68,8 @@ app.include_router(bot_router)
 app.include_router(files_router)
 app.include_router(users_router)
 app.include_router(suppliers_router)
+app.include_router(categories_router)
+app.include_router(open_payments_router)
 app.include_router(projects_router)
 app.include_router(project_notes_router)
 app.include_router(project_items_router)

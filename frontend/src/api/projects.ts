@@ -16,6 +16,7 @@ export async function reorderProjects(projectIds: number[]): Promise<void> {
 
 export async function listProjects(params?: {
   status?: string;
+  categoryId?: number;
   page?: number;
   pageSize?: number;
   sortBy?: ProjectSortBy;
@@ -24,6 +25,7 @@ export async function listProjects(params?: {
   const res = await client.get<ProjectListOut>('/projects', {
     params: {
       status: params?.status,
+      category_id: params?.categoryId,
       page: params?.page ?? 1,
       page_size: params?.pageSize ?? 50,
       sort_by: params?.sortBy,

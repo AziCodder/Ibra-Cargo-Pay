@@ -111,6 +111,15 @@ export interface SupplierBrief {
 
 // ── Проекты ───────────────────────────────────────────────────────────────────
 
+export interface CategoryBrief {
+  id: number;
+  name: string;
+}
+
+export interface Category extends CategoryBrief {
+  project_count: number;
+}
+
 export interface Project {
   id: number;
   project_number: number;
@@ -119,6 +128,7 @@ export interface Project {
   client_id?: number | null;
   client?: UserBrief | null;
   status: ProjectStatus;
+  categories: CategoryBrief[];
   created_at: string;
 }
 
@@ -126,12 +136,37 @@ export interface ProjectCreate {
   name: string;
   description?: string | null;
   status?: ProjectStatus;
+  /** До 3 категорий */
+  category_ids?: number[];
 }
 
 export interface ProjectUpdate {
   name?: string;
   description?: string | null;
   status?: ProjectStatus;
+  /** Не передавать — не менять; [] — снять все */
+  category_ids?: number[];
+}
+
+/** Незакрытая заявка на оплату (страница «Оплаты в работе») */
+export interface OpenPayment {
+  id: number;
+  project_id: number;
+  project_number: number;
+  project_name: string;
+  item_names: string[];
+  currency: Currency;
+  total_amount: string;
+  paid_amount: string;
+  remaining_amount: string;
+  due_date?: string | null;
+  priority: 'urgent' | 'normal' | 'deferred';
+  created_at: string;
+}
+
+export interface OpenPaymentList {
+  items: OpenPayment[];
+  total: number;
 }
 
 export interface ProjectListOut {

@@ -12,6 +12,7 @@ import LoginPage from './pages/LoginPage';
 import MainPage from './pages/MainPage';
 import DashboardPage from './pages/DashboardPage';
 import DatabasePage from './pages/DatabasePage';
+import OpenPaymentsPage from './pages/OpenPaymentsPage';
 import ProjectsPage from './pages/ProjectsPage';
 import ProjectDetailPage from './pages/ProjectDetailPage';
 import NotFoundPage from './pages/NotFoundPage';
@@ -59,6 +60,10 @@ function ThemedApp() {
 
                   {/* Проекты — для всех авторизованных */}
                   <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/categories/:categoryId" element={<ProjectsPage />} />
+
+                  {/* Незакрытые оплаты — для всех авторизованных */}
+                  <Route path="/open-payments" element={<OpenPaymentsPage />} />
 
                   {/* Корень: admin → дашборд, client → проекты */}
                   <Route path="/" element={<RootRedirect />} />

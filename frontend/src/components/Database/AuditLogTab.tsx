@@ -31,6 +31,7 @@ const ACTION_COLORS: Record<AuditAction, string> = {
 
 const ENTITY_LABELS: Record<string, string> = {
   project: 'Проект',
+  category: 'Категория',
   payment_request: 'Заявка на оплату',
   payment: 'Платёж',
   project_item: 'Позиция номенклатуры',

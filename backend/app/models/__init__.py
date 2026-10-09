@@ -1,5 +1,6 @@
 from app.models.audit_log import AuditLog
 from app.models.base import Base
+from app.models.category import Category, project_categories
 from app.models.payment import Payment
 from app.models.payment_request import PaymentRequest
 from app.models.payment_request_attachment import PaymentRequestAttachment
@@ -20,6 +21,8 @@ __all__ = [
     "User",
     "Supplier",
     "Project",
+    "Category",
+    "project_categories",
     "ProjectItem",
     "ProjectItemOrder",
     "ProjectItemRequirement",

@@ -1,7 +1,7 @@
 import { useState, useEffect, type CSSProperties } from 'react';
 import { Button, Radio, Select, Spin, Empty, message, Row, Col } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -18,6 +18,7 @@ import {
   useSortable,
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
+import { listCategories } from '../api/categories';
 import { listProjects, deleteProject, reorderProjects } from '../api/projects';
 import type { ProjectSortBy, ProjectSortOrder } from '../api/projects';
 import ProjectCard from '../components/Projects/ProjectCard';
@@ -76,6 +77,16 @@ export default function ProjectsPage() {
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();
 
+  // /categories/:categoryId — та же страница, но проекты отфильтрованы по категории
+  const { categoryId: categoryIdParam } = useParams<{ categoryId: string }>();
+  const categoryId = categoryIdParam ? Number(categoryIdParam) : undefined;
+  const { data: categories } = useQuery({
+    queryKey: ['categories'],
+    queryFn: listCategories,
+    enabled: categoryId !== undefined,
+  });
+  const categoryName = categories?.find((c) => c.id === categoryId)?.name;
+
   const initialStatus = (): StatusFilter => {
     const s = searchParams.get('status');
     if (s === 'active' || s === 'closed') return s;
@@ -96,11 +107,20 @@ export default function ProjectsPage() {
 
   const sortSelectValue = `${sort.sortBy}:${sort.sortOrder}`;
 
+  const projectsQueryKey = [
+    'projects',
+    statusFilter,
+    sort.sortBy,
+    sort.sortOrder,
+    categoryId ?? null,
+  ];
+
   const { data, isLoading } = useQuery({
-    queryKey: ['projects', statusFilter, sort.sortBy, sort.sortOrder],
+    queryKey: projectsQueryKey,
     queryFn: () =>
       listProjects({
         status: statusFilter === 'all' ? undefined : statusFilter,
+        categoryId,
         sortBy: sort.sortBy,
         sortOrder: sort.sortOrder,
       }),
@@ -131,7 +151,7 @@ export default function ProjectsPage() {
     if (oldIndex === -1 || newIndex === -1) return;
 
     const next = arrayMove(current, oldIndex, newIndex);
-    const queryKey = ['projects', statusFilter, sort.sortBy, sort.sortOrder];
+    const queryKey = projectsQueryKey;
     const prevData = data;
     queryClient.setQueryData<ProjectListOut>(queryKey, (old) =>
       old ? { ...old, items: next } : old,
@@ -151,6 +171,7 @@ export default function ProjectsPage() {
     try {
       await deleteProject(id);
       queryClient.invalidateQueries({ queryKey: ['projects'] });
+      queryClient.invalidateQueries({ queryKey: ['categories'] });
       message.success('Проект удалён');
     } catch (err: unknown) {
       const e = err as { response?: { data?: { detail?: string } } };
@@ -162,6 +183,7 @@ export default function ProjectsPage() {
     setShowCreate(false);
     setEditProject(null);
     queryClient.invalidateQueries({ queryKey: ['projects'] });
+    queryClient.invalidateQueries({ queryKey: ['categories'] });
   };
 
   return (
@@ -176,7 +198,11 @@ export default function ProjectsPage() {
           flexWrap: 'wrap',
         }}
       >
-        <h2 style={{ margin: 0, fontSize: 'clamp(18px, 3vw, 22px)' }}>Проекты</h2>
+        <h2 style={{ margin: 0, fontSize: 'clamp(18px, 3vw, 22px)' }}>
+          {categoryId !== undefined
+            ? `Проекты${categoryName ? `: ${categoryName}` : ''}`
+            : 'Проекты'}
+        </h2>
         <Button
           type="primary"
           icon={<PlusOutlined />}
