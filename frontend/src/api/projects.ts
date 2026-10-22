@@ -17,6 +17,8 @@ export async function reorderProjects(projectIds: number[]): Promise<void> {
 export async function listProjects(params?: {
   status?: string;
   categoryId?: number;
+  /** Только проекты без категорий (взаимоисключающе с categoryId) */
+  uncategorized?: boolean;
   page?: number;
   pageSize?: number;
   sortBy?: ProjectSortBy;
@@ -26,6 +28,7 @@ export async function listProjects(params?: {
     params: {
       status: params?.status,
       category_id: params?.categoryId,
+      uncategorized: params?.uncategorized || undefined,
       page: params?.page ?? 1,
       page_size: params?.pageSize ?? 50,
       sort_by: params?.sortBy,

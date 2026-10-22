@@ -60,6 +60,7 @@ function ThemedApp() {
 
                   {/* Проекты — для всех авторизованных */}
                   <Route path="/projects" element={<ProjectsPage />} />
+                  <Route path="/categories/uncategorized" element={<ProjectsPage />} />
                   <Route path="/categories/:categoryId" element={<ProjectsPage />} />
 
                   {/* Незакрытые оплаты — для всех авторизованных */}

@@ -18,6 +18,16 @@ class CategoryCreate(BaseModel):
         return v
 
 
+class CategoryUpdate(CategoryCreate):
+    """Переименование: те же правила для названия, что и при создании."""
+
+
+class UncategorizedOut(BaseModel):
+    """Сколько проектов не имеют ни одной категории (вкладка «Без категорий»)."""
+
+    project_count: int = 0
+
+
 class CategoryBrief(BaseModel):
     id: int
     name: str

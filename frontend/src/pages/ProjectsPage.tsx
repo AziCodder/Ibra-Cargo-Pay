@@ -1,7 +1,7 @@
 import { useState, useEffect, type CSSProperties } from 'react';
 import { Button, Radio, Select, Spin, Empty, message, Row, Col } from 'antd';
 import { PlusOutlined } from '@ant-design/icons';
-import { useParams, useSearchParams } from 'react-router-dom';
+import { useMatch, useParams, useSearchParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   DndContext,
@@ -86,6 +86,8 @@ export default function ProjectsPage() {
     enabled: categoryId !== undefined,
   });
   const categoryName = categories?.find((c) => c.id === categoryId)?.name;
+  // /categories/uncategorized — проекты, у которых нет ни одной категории
+  const isUncategorized = useMatch('/categories/uncategorized') !== null;
 
   const initialStatus = (): StatusFilter => {
     const s = searchParams.get('status');
@@ -113,6 +115,7 @@ export default function ProjectsPage() {
     sort.sortBy,
     sort.sortOrder,
     categoryId ?? null,
+    isUncategorized,
   ];
 
   const { data, isLoading } = useQuery({
@@ -121,6 +124,7 @@ export default function ProjectsPage() {
       listProjects({
         status: statusFilter === 'all' ? undefined : statusFilter,
         categoryId,
+        uncategorized: isUncategorized,
         sortBy: sort.sortBy,
         sortOrder: sort.sortOrder,
       }),
@@ -199,9 +203,11 @@ export default function ProjectsPage() {
         }}
       >
         <h2 style={{ margin: 0, fontSize: 'clamp(18px, 3vw, 22px)' }}>
-          {categoryId !== undefined
-            ? `Проекты${categoryName ? `: ${categoryName}` : ''}`
-            : 'Проекты'}
+          {isUncategorized
+            ? 'Проекты: Без категорий'
+            : categoryId !== undefined
+              ? `Проекты${categoryName ? `: ${categoryName}` : ''}`
+              : 'Проекты'}
         </h2>
         <Button
           type="primary"

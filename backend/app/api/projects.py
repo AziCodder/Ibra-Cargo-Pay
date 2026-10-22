@@ -57,6 +57,7 @@ def _project_snapshot(project: Project) -> dict:
 async def list_projects(
     status: str | None = None,
     category_id: int | None = None,
+    uncategorized: bool = False,
     sort_by: Literal["name", "created_at", "manual"] = "created_at",
     sort_order: Literal["asc", "desc"] = "desc",
     page: int = 1,
@@ -69,8 +70,16 @@ async def list_projects(
     if status in ("active", "closed"):
         query = query.where(Project.status == status)
 
+    if uncategorized and category_id is not None:
+        # `status` в этой функции — параметр запроса и затеняет модуль fastapi.status
+        raise HTTPException(
+            status_code=400,
+            detail="Фильтры category_id и uncategorized взаимоисключающие",
+        )
     if category_id is not None:
         query = query.where(Project.categories.any(Category.id == category_id))
+    elif uncategorized:
+        query = query.where(~Project.categories.any())
 
     count_query = select(func.count()).select_from(query.subquery())
     total = (await db.execute(count_query)).scalar_one()

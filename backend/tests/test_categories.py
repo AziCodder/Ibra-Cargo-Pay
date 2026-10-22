@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 import pytest
 from pydantic import ValidationError
 
-from app.schemas.category import CategoryCreate
+from app.schemas.category import CategoryCreate, CategoryUpdate
 from app.schemas.project import ProjectCreate, ProjectOut, ProjectUpdate
 
 
@@ -17,6 +17,16 @@ class TestCategoryCreate:
     def test_rejects_invalid_name(self, name):
         with pytest.raises(ValidationError):
             CategoryCreate(name=name)
+
+
+class TestCategoryUpdate:
+    def test_trims_and_collapses_spaces(self):
+        assert CategoryUpdate(name="  Новое   имя ").name == "Новое имя"
+
+    @pytest.mark.parametrize("name", ["", "   ", "x" * 101])
+    def test_rejects_invalid_name(self, name):
+        with pytest.raises(ValidationError):
+            CategoryUpdate(name=name)
 
 
 class TestProjectCategoryIds:
@@ -83,14 +93,59 @@ class TestRouters:
         from app.api.categories import router as categories_router
         from app.api.open_payments import router as open_payments_router
 
-        assert {r.path for r in categories_router.routes} == {"/api/categories"}
+        assert {r.path for r in categories_router.routes} == {
+            "/api/categories",
+            "/api/categories/uncategorized",
+            "/api/categories/{category_id}",
+        }
         assert {r.path for r in open_payments_router.routes} == {"/api/open-payments"}
 
-    def test_projects_list_accepts_category_filter(self):
+    def test_category_methods(self):
+        from app.api.categories import router
+
+        methods = {
+            (r.path, m) for r in router.routes for m in r.methods  # type: ignore[attr-defined]
+        }
+        assert methods == {
+            ("/api/categories", "GET"),
+            ("/api/categories", "POST"),
+            ("/api/categories/uncategorized", "GET"),
+            ("/api/categories/{category_id}", "PATCH"),
+            ("/api/categories/{category_id}", "DELETE"),
+        }
+
+    def test_rename_and_delete_are_admin_only(self):
+        """Правка и удаление затрагивают все проекты — только админ."""
+        from app.api.categories import router
+        from app.core.dependencies import require_admin
+
+        guarded = {
+            m: r
+            for r in router.routes
+            if r.path == "/api/categories/{category_id}"  # type: ignore[attr-defined]
+            for m in r.methods  # type: ignore[attr-defined]
+        }
+        assert set(guarded) == {"PATCH", "DELETE"}
+        for route in guarded.values():
+            deps = {d.call for d in route.dependant.dependencies}  # type: ignore[attr-defined]
+            assert require_admin in deps
+
+    def test_create_and_list_stay_open_to_clients(self):
+        from app.api.categories import router
+        from app.core.dependencies import require_admin
+
+        for route in router.routes:
+            if route.path in ("/api/categories", "/api/categories/uncategorized"):  # type: ignore[attr-defined]
+                deps = {d.call for d in route.dependant.dependencies}  # type: ignore[attr-defined]
+                assert require_admin not in deps
+
+    def test_projects_list_accepts_category_filters(self):
         from app.api.projects import list_projects
         import inspect
 
-        assert "category_id" in inspect.signature(list_projects).parameters
+        params = inspect.signature(list_projects).parameters
+        assert "category_id" in params
+        assert params["uncategorized"].default is False
 
 
 class TestModels:

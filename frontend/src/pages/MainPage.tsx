@@ -4,6 +4,7 @@ import { Layout, Menu, Tooltip, Button, Drawer, Grid, theme } from 'antd';
 import {
   DatabaseOutlined,
   DollarOutlined,
+  EditOutlined,
   FolderOutlined,
   HomeOutlined,
   LogoutOutlined,
@@ -14,13 +15,16 @@ import {
   TagsOutlined,
 } from '@ant-design/icons';
 import { useQuery } from '@tanstack/react-query';
-import { listCategories } from '../api/categories';
+import { getUncategorizedCount, listCategories } from '../api/categories';
 import AddCategoryModal from '../components/Categories/AddCategoryModal';
+import EditCategoryModal from '../components/Categories/EditCategoryModal';
 import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
+import type { Category } from '../types';
 
 const CATEGORIES_KEY = 'categories';
 const ADD_CATEGORY_KEY = 'add-category';
+const UNCATEGORIZED_PATH = '/categories/uncategorized';
 
 const { Sider, Content, Header } = Layout;
 const { useToken } = theme;
@@ -36,6 +40,7 @@ export default function MainPage() {
   const isMobile = !screens.lg; // ≤ 991px
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [addCategoryOpen, setAddCategoryOpen] = useState(false);
+  const [editCategory, setEditCategory] = useState<Category | null>(null);
   const [openKeys, setOpenKeys] = useState<string[]>(
     location.pathname.startsWith('/categories/') ? [CATEGORIES_KEY] : [],
   );
@@ -43,6 +48,11 @@ export default function MainPage() {
   const { data: categories = [] } = useQuery({
     queryKey: ['categories'],
     queryFn: listCategories,
+  });
+  // Ключ под префиксом 'categories': любая инвалидация категорий обновляет и этот счётчик
+  const { data: uncategorizedCount = 0 } = useQuery({
+    queryKey: ['categories', 'uncategorized'],
+    queryFn: getUncategorizedCount,
   });
 
   // Клиент — сразу редирект на проекты
@@ -83,14 +93,41 @@ export default function MainPage() {
         ...categories.map((c) => ({
           key: `/categories/${c.id}`,
           label: (
-            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }} title={c.name}>
+            <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+              <span
+                style={{ flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' }}
+                title={c.name}
+              >
                 {c.name}
               </span>
               <span style={{ color: token.colorTextTertiary }}>{c.project_count}</span>
+              {/* Переименование/удаление затрагивает все проекты — только админ */}
+              {isAdmin && (
+                <Button
+                  type="text"
+                  size="small"
+                  className="category-edit-btn"
+                  icon={<EditOutlined />}
+                  aria-label={`Редактировать категорию «${c.name}»`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setEditCategory(c);
+                    if (isMobile) setDrawerOpen(false);
+                  }}
+                />
+              )}
             </span>
           ),
         })),
+        {
+          key: UNCATEGORIZED_PATH,
+          label: (
+            <span style={{ display: 'flex', justifyContent: 'space-between', gap: 8 }}>
+              <span>Без категорий</span>
+              <span style={{ color: token.colorTextTertiary }}>{uncategorizedCount}</span>
+            </span>
+          ),
+        },
         {
           key: ADD_CATEGORY_KEY,
           icon: <PlusOutlined />,
@@ -211,10 +248,22 @@ export default function MainPage() {
   );
 
   const addCategoryModal = (
-    <AddCategoryModal
-      open={addCategoryOpen}
-      onClose={() => setAddCategoryOpen(false)}
-    />
+    <>
+      <AddCategoryModal
+        open={addCategoryOpen}
+        onClose={() => setAddCategoryOpen(false)}
+      />
+      <EditCategoryModal
+        category={editCategory}
+        onClose={() => setEditCategory(null)}
+        onDeleted={(c) => {
+          // Удалили категорию, чей список сейчас открыт — страницы больше нет
+          if (location.pathname === `/categories/${c.id}`) {
+            navigate('/projects', { replace: true });
+          }
+        }}
+      />
+    </>
   );
 
   // ── Мобильный режим: top-bar с гамбургером + Drawer ──
