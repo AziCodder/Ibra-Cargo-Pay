@@ -86,7 +86,10 @@ async def reconcile_once(batch: int = 200) -> dict:
                 failed += 1
                 logger.warning("reconcile %s %s→%s не удался: %s", row.op, row.key, row.target, e)
 
-        await session.commit()
+            # Фиксируем каждую запись сразу: строка ≈1 с (скачать + залить), пачка из
+            # 200 идёт минуты, а вызывающий curl ждёт 60 с. При обрыве запроса единый
+            # commit в конце терял весь прогресс, и outbox не уменьшался никогда.
+            await session.commit()
 
     result = {"done": done, "failed": failed, "skipped": skipped, "processed": len(rows)}
     logger.info("reconcile_once: %s", result)
