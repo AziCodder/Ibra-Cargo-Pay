@@ -2,7 +2,7 @@ import { useState } from 'react';
 import {
   Button,
   Descriptions,
-  Divider,
+  // Divider, // скрыт блок «Комиссия» (см. ниже)
   Drawer,
   Input,
   List,
@@ -95,16 +95,17 @@ export default function ItemDetailDrawer({ open, item, projectId, onClose, onCha
   const currency = item.currency;
   const price = parseFloat(item.price);
   const quantity = parseFloat(item.quantity);
-  const commission = parseFloat(item.commission);
-  const costPrice = item.cost_price ? parseFloat(item.cost_price) : null;
-  const effectivePrice = price * (1 + commission / 100);
+  // const commission = parseFloat(item.commission);
+  // Значения для скрытых блоков «Себестоимость» и «Комиссия» — раскомментировать вместе с ними
+  // const costPrice = item.cost_price ? parseFloat(item.cost_price) : null;
+  // const effectivePrice = price * (1 + commission / 100);
   const totalAmount = Math.round(price * quantity * 100) / 100;
   const invoicedAmount = parseFloat(item.invoiced_amount ?? '0');
   const paidAmount = parseFloat(item.paid_amount ?? '0');
   const invoicedRemaining = Math.round((invoicedAmount - paidAmount) * 100) / 100;
   const notInvoiced = Math.round((totalAmount - invoicedAmount) * 100) / 100;
   const totalRemaining = Math.round((totalAmount - paidAmount) * 100) / 100;
-  const commissionAmount = price * quantity * (commission / 100);
+  // const commissionAmount = price * quantity * (commission / 100);
 
   return (
     <>
@@ -166,6 +167,7 @@ export default function ItemDetailDrawer({ open, item, projectId, onClose, onCha
           <Descriptions.Item label="Цена">
             {price.toLocaleString('ru-RU', { minimumFractionDigits: 2 })}
           </Descriptions.Item>
+          {/* Скрыто по запросу: себестоимость
           {isAdmin && (
             <Descriptions.Item label="Себестоимость">
               {costPrice !== null ? (
@@ -175,6 +177,7 @@ export default function ItemDetailDrawer({ open, item, projectId, onClose, onCha
               )}
             </Descriptions.Item>
           )}
+          */}
           <Descriptions.Item label="Итого к оплате">
             <Text strong>
               {totalAmount.toLocaleString('ru-RU', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}{' '}{currency}
@@ -211,6 +214,7 @@ export default function ItemDetailDrawer({ open, item, projectId, onClose, onCha
         </Descriptions>
 
         {/* ── Комиссия / прибыль ── */}
+        {/* Скрыто по запросу: блок «Комиссия»
         <Divider orientation="left" orientationMargin={0} style={{ margin: '16px 0 8px', fontSize: 12 }}>
           Комиссия
         </Divider>
@@ -227,6 +231,7 @@ export default function ItemDetailDrawer({ open, item, projectId, onClose, onCha
             </Text>
           </Descriptions.Item>
         </Descriptions>
+        */}
 
         {/* Требования */}
         <div style={{ marginTop: 24 }}>
