@@ -24,7 +24,7 @@ export default function ProjectCard({ project, onDelete, onEdit }: Props) {
   return (
     <Link
       to={`/projects/${project.id}`}
-      style={{ display: 'block', height: '100%', color: 'inherit' }}
+      style={{ display: 'block', width: '100%', height: '100%', color: 'inherit' }}
     >
     <Card
       hoverable
