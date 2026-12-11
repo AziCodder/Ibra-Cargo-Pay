@@ -1,6 +1,6 @@
 import { Card, Tag, Typography, Button, Popconfirm } from 'antd';
 import { DeleteOutlined, EditOutlined } from '@ant-design/icons';
-import { useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import type { Project } from '../../types';
 
 const { Text, Title } = Typography;
@@ -21,14 +21,15 @@ interface Props {
 }
 
 export default function ProjectCard({ project, onDelete, onEdit }: Props) {
-  const navigate = useNavigate();
-
   return (
+    <Link
+      to={`/projects/${project.id}`}
+      style={{ display: 'block', height: '100%', color: 'inherit' }}
+    >
     <Card
       hoverable
       className="project-card"
       style={{ cursor: 'pointer', width: '100%', height: '100%' }}
-      onClick={() => navigate(`/projects/${project.id}`)}
       actions={
         onDelete || onEdit
           ? [
@@ -39,6 +40,7 @@ export default function ProjectCard({ project, onDelete, onEdit }: Props) {
                       type="text"
                       icon={<EditOutlined />}
                       onClick={(e) => {
+                        e.preventDefault();
                         e.stopPropagation();
                         onEdit(project);
                       }}
@@ -54,6 +56,7 @@ export default function ProjectCard({ project, onDelete, onEdit }: Props) {
                       okText="Удалить"
                       cancelText="Отмена"
                       onConfirm={(e) => {
+                        e?.preventDefault();
                         e?.stopPropagation();
                         onDelete(project.id);
                       }}
@@ -63,7 +66,10 @@ export default function ProjectCard({ project, onDelete, onEdit }: Props) {
                         type="text"
                         danger
                         icon={<DeleteOutlined />}
-                        onClick={(e) => e.stopPropagation()}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                        }}
                       />
                     </Popconfirm>,
                   ]
@@ -103,5 +109,6 @@ export default function ProjectCard({ project, onDelete, onEdit }: Props) {
         </Text>
       )}
     </Card>
+    </Link>
   );
 }
