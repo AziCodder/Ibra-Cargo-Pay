@@ -19,7 +19,12 @@ PRIMARY="primary:${S3_BUCKET_NAME}"
 SECONDARY="secondary:${S3_SECONDARY_BUCKET:-$S3_BUCKET_NAME}"
 
 echo "[$(ts)] rclone copy ${PRIMARY} -> ${SECONDARY} (без удалений)"
+# --size-only: ключи — UUID, файлы после загрузки не меняются, поэтому сравнения по
+# размеру достаточно. Без него rclone делает HEAD на КАЖДЫЙ объект ради mtime
+# (≈2.6k запросов за прогон × 96 прогонов/сутки) — у Backblaze B2 это платные
+# Class B транзакции, и дневной лимит аккаунта выбивается за один прогон.
 if rclone copy "$PRIMARY" "$SECONDARY" \
+    --size-only \
     --transfers 4 --checkers 8 \
     --contimeout 15s --retries 2 --low-level-retries 3 \
     --stats-one-line --stats 0; then
