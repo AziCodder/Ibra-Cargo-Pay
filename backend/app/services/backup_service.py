@@ -111,7 +111,7 @@ async def _run_pg_dump(db: dict[str, str]) -> bytes:
 def _backup_targets() -> list:
     """
     Таргеты для дампов БД (dual-write). Дамп заливается в КАЖДЫЙ.
-      1. 'storj'  — выделенный backup-бакет (BACKUP_S3_*, напр. Storj) — канонический.
+      1. 'reserve' — выделенный backup-бакет (BACKUP_S3_*, напр. Backblaze B2) — канонический.
       2. 'main'   — основной S3 (S3_*, напр. Hostkey), дампы под тем же префиксом
                     в основном бакете. Вторая физическая копия у другого провайдера.
     Дубли (одинаковый endpoint+bucket) отсекаются.
@@ -123,7 +123,7 @@ def _backup_targets() -> list:
     if c["endpoint_url"] and c["access_key_id"] and c["secret_access_key"] and settings.backup_s3_bucket:
         targets.append(
             S3Target(
-                name="storj",
+                name="reserve",
                 endpoint_url=c["endpoint_url"],
                 access_key_id=c["access_key_id"],
                 secret_access_key=c["secret_access_key"],

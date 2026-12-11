@@ -114,8 +114,13 @@ async def _check_backup_targets() -> list[ComponentStatus]:
     targets = backup_service._backup_targets()
     if not targets:
         return [ComponentStatus("backup", "Бэкапы БД", "not_configured", "Не настроены")]
+    labels = {
+        "reserve": "S3 резервный (бэкапы БД)",
+        "main": "S3 основной (бэкапы БД)",
+    }
     return [
-        await _check_s3_target(f"backup_{t.name}", f"Бэкапы: {t.name}", t) for t in targets
+        await _check_s3_target(f"backup_{t.name}", labels.get(t.name, f"Бэкапы: {t.name}"), t)
+        for t in targets
     ]
 
 

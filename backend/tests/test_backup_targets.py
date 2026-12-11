@@ -47,7 +47,7 @@ class TestBackupTargets:
              s3_endpoint_url="https://hostkey", s3_access_key_id="ak2",
              s3_secret_access_key="sk2", s3_region="nl", s3_bucket_name="files")
         targets = backup_service._backup_targets()
-        assert [t.name for t in targets] == ["storj", "main"]
+        assert [t.name for t in targets] == ["reserve", "main"]
         assert targets[0].bucket == "ibra-db-backups"
         assert targets[1].bucket == "files"
 
